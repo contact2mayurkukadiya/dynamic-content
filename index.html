@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Context</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            margin: 20px;
+            background: #f6f8fa;
+            color: #24292f;
+        }
+
+        /* Configuration UI */
+        .header-controls {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(27, 31, 35, 0.12);
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        #data-container {
+            margin-top: 60px;
+        }
+
+        pre {
+            background: #ffffff;
+            color: #24292f;
+            padding: 20px;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            line-height: 1.5;
+        }
+
+        .path-indicator {
+            margin-bottom: 10px;
+            font-size: 0.9em;
+            color: #57606a;
+        }
+
+        .error {
+            color: #cf222e;
+            background: #ffebe9;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #ff8182;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header-controls">
+        <label style="font-size: 12px; font-weight: bold;">Base API:</label>
+        <select id="url-selector"></select>
+        <button onclick="addNewURL()" title="Add New Base URL">+</button>
+    </div>
+
+    <div id="data-container">
+        <div class="path-indicator" id="current-path-display"></div>
+        <div id="content-area">Loading context...</div>
+    </div>
+
+    <script>
+        const contentArea = document.getElementById('content-area');
+        const pathDisplay = document.getElementById('current-path-display');
+        const selector = document.getElementById('url-selector');
+
+        // 1. Configuration & LocalStorage
+        const defaultURLs = [
+            { name: "Dev Tunnel", url: "https://mkt3560q-5000.inc1.devtunnels.ms" },
+            { name: "Localhost", url: "http://localhost:5000" }
+        ];
+
+        let config = JSON.parse(localStorage.getItem('api_config')) || defaultURLs;
+        let activeBaseURL = localStorage.getItem('active_api_url') || config[0].url;
+
+        // 2. Logic to get 'path' from URL Query Params
+        function getPathFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            // Defaults to 'context' if ?path= is missing
+            return params.get('path') || 'context';
+        }
+
+        function init() {
+            renderDropdown();
+            loadCurrentState();
+        }
+
+        function renderDropdown() {
+            selector.innerHTML = config.map(item =>
+                `<option value="${item.url}" ${item.url === activeBaseURL ? 'selected' : ''}>${item.name}</option>`
+            ).join('');
+        }
+
+        function loadCurrentState() {
+            const path = getPathFromUrl();
+            const fullUrl = `${activeBaseURL}/${path}`;
+
+            pathDisplay.innerHTML = `<strong>Endpoint:</strong> <code>${fullUrl}</code>`;
+            fetchData(fullUrl);
+        }
+
+        // 3. The Fetcher
+        function fetchData(url) {
+            fetch(url)
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP ${response.status} - Not Found`);
+                    return response.text();
+                })
+                .then(text => {
+                    contentArea.innerHTML = `<pre id="Project-Context"></pre>`;
+                    document.getElementById('Project-Context').textContent = text;
+                })
+                .catch(error => {
+                    contentArea.innerHTML = `<div class="error"><strong>Error:</strong> ${error.message}</div>`;
+                });
+        }
+
+        // 4. Listeners
+        selector.addEventListener('change', (e) => {
+            activeBaseURL = e.target.value;
+            localStorage.setItem('active_api_url', activeBaseURL);
+            loadCurrentState();
+        });
+
+        function addNewURL() {
+            const name = prompt("Nickname (e.g. Production):");
+            const url = prompt("Base URL (exclude the /path):", "https://");
+            if (name && url) {
+                const cleanUrl = url.endsWith('/') ? url.slice(0, -1) : url;
+                config.push({ name, url: cleanUrl });
+                localStorage.setItem('api_config', JSON.stringify(config));
+                renderDropdown();
+                selector.value = cleanUrl;
+                selector.dispatchEvent(new Event('change'));
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>
